@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Water Tank Problem</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background: linear-gradient(135deg,#667eea,#764ba2); margin: 0; padding: 20px; color: #333; }
+    .container { background: #fff; border-radius: 16px; padding: 24px; max-width: 1100px; margin: 0 auto; box-shadow: 0 16px 40px rgba(0,0,0,0.25); }
+    h1 { margin: 0 0 4px; text-align: center; }
+    .subtitle { text-align: center; color: #666; margin-bottom: 20px; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 16px; }
+    label { font-weight: 600; color: #555; display: block; margin-bottom: 6px; }
+    input[type="text"] { padding: 12px; border: 2px solid #e2e8f0; border-radius: 8px; outline: none; width: 420px; max-width: 100%; }
+    input[type="text"]:focus { border-color: #667eea; }
+    button { background: linear-gradient(135deg,#667eea,#764ba2); color: #fff; border: none; padding: 12px 20px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    .error { color: #b91c1c; background: #fee2e2; border: 1px solid #fecaca; padding: 10px; border-radius: 8px; margin-top: 10px; }
+    .stats { display: flex; gap: 12px; flex-wrap: wrap; margin: 16px 0; }
+    .card { background: #fafafa; border: 1px solid #e5e7eb; padding: 12px 16px; border-radius: 10px; min-width: 180px; text-align: center; }
+    .value { color: #3b82f6; font-size: 28px; font-weight: 800; }
+    .viz { margin-top: 12px; overflow-x: auto; }
+    .grid { display: inline-block; border: 2px solid #111; background: #fff; }
+    .row-c { display: flex; }
+    .cell { width: 36px; height: 36px; border: 1px solid #e5e7eb; }
+    .terrain { background: #f59e0b; }
+    .water { background: #3b82f6; transition: background 0.3s; }
+    .empty { background: #fff; }
+    .labels { display: flex; justify-content: center; gap: 0; margin-top: 8px; }
+    .labels div { width: 36px; text-align: center; font-size: 12px; color: #555; font-weight: 700; }
+    .legend { display: flex; gap: 16px; justify-content: center; margin-top: 10px; flex-wrap: wrap; }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .legend-box { width: 18px; height: 18px; border: 1px solid #111; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>💧 Water Tank Problem</h1>
+    <p class="subtitle">Compute water trapped between blocks (Vanilla JS + HTML + CSS)</p>
+
+    <div class="row">
+      <div>
+        <label for="heights">Enter Block Heights (comma-separated)</label>
+        <input id="heights" type="text" value="0,4,0,0,6,0,6,4,0" placeholder="e.g., 0,4,0,0,6,0,6,4,0" />
+      </div>
+      <button id="calcBtn">Calculate Water</button>
+    </div>
+    <div id="error" class="error" style="display:none;"></div>
+
+    <div id="stats" class="stats" style="display:none;">
+      <div class="card">
+        <div>Total Water Units</div>
+        <div class="value" id="waterUnits">0</div>
+      </div>
+      <div class="card">
+        <div>Number of Blocks</div>
+        <div class="value" id="blockCount">0</div>
+      </div>
+      <div class="card">
+        <div>Max Height</div>
+        <div class="value" id="maxHeight">0</div>
+      </div>
+    </div>
+
+    <div id="vizInput" class="viz"></div>
+    <div id="vizOutput" class="viz"></div>
+
+    <div class="legend">
+      <div class="legend-item"><div class="legend-box terrain"></div><span>Terrain/Building</span></div>
+      <div class="legend-item"><div class="legend-box water"></div><span>Water</span></div>
+      <div class="legend-item"><div class="legend-box empty"></div><span>Empty</span></div>
+    </div>
+  </div>
+
+  <script>
+    function parseHeights(text) {
+      return text.split(',')
+        .map(s => s.trim())
+        .filter(s => s.length)
+        .map(n => Number(n))
+        .filter(n => Number.isFinite(n) && n >= 0);
+    }
+
+    function trapRainWater(heights) {
+      const n = heights.length;
+      if (n <= 2) return { total: 0, water: Array(n).fill(0), maxH: Math.max(...heights, 0) };
+      const left = Array(n).fill(0), right = Array(n).fill(0);
+      left[0] = heights[0];
+      for (let i = 1; i < n; i++) left[i] = Math.max(left[i-1], heights[i]);
+      right[n-1] = heights[n-1];
+      for (let i = n-2; i >= 0; i--) right[i] = Math.max(right[i+1], heights[i]);
+      const water = Array(n).fill(0);
+      let total = 0;
+      for (let i = 0; i < n; i++) {
+        water[i] = Math.max(0, Math.min(left[i], right[i]) - heights[i]);
+        total += water[i];
+      }
+      const maxH = Math.max(...heights.map((h, i) => h + water[i]));
+      return { total, water, maxH };
+    }
+
+    function drawGrid(container, heights, water, maxH, showWater) {
+      let html = '<div class="grid">';
+      for (let row = maxH; row > 0; row--) {
+        html += '<div class="row-c">';
+        for (let col = 0; col < heights.length; col++) {
+          const terrain = heights[col];
+          const w = water[col];
+          const total = terrain + w;
+          let cls = 'empty';
+          if (row <= terrain) cls = 'terrain';
+          else if (showWater && row <= total) cls = 'water';
+          html += `<div class="cell ${cls}"></div>`;
+        }
+        html += '</div>';
+      }
+      html += '</div>';
+      html += '<div class="labels">';
+      for (let i = 0; i < heights.length; i++) html += `<div>${heights[i]}</div>`;
+      html += '</div>';
+      document.getElementById(container).innerHTML = html;
+    }
+
+    function calculate() {
+      const raw = document.getElementById('heights').value;
+      const nums = parseHeights(raw);
+      const err = document.getElementById('error');
+      if (!nums.length) {
+        err.textContent = 'Please enter valid non-negative numbers separated by commas (e.g., 0,4,0,3)';
+        err.style.display = 'block';
+        document.getElementById('stats').style.display = 'none';
+        document.getElementById('vizInput').innerHTML = '';
+        document.getElementById('vizOutput').innerHTML = '';
+        return;
+      }
+      err.style.display = 'none';
+      const { total, water, maxH } = trapRainWater(nums);
+      document.getElementById('stats').style.display = 'flex';
+      document.getElementById('waterUnits').textContent = total;
+      document.getElementById('blockCount').textContent = nums.length;
+      document.getElementById('maxHeight').textContent = Math.max(...nums);
+
+      drawGrid('vizInput', nums, Array(nums.length).fill(0), Math.max(...nums, 0), false);
+      drawGrid('vizOutput', nums, water, maxH, true);
+    }
+
+    document.getElementById('calcBtn').addEventListener('click', calculate);
+    window.addEventListener('load', calculate);
+  </script>
+</body>
+</html>
